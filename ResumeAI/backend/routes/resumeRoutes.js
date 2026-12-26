@@ -1,6 +1,5 @@
-
 import express from "express";
-
+import { protect } from "../middleware/authMiddleware.js";
 import {
   createResume,
   getResumes,
@@ -11,19 +10,13 @@ import {
 
 const router = express.Router();
 
-// Create a new resume
+// All resume routes are protected
+router.use(protect);
+
 router.post("/", createResume);
-
-// Get all resumes
 router.get("/", getResumes);
-
-// Get a single resume by ID
 router.get("/:id", getResumeById);
-
-// Update a resume
 router.put("/:id", updateResume);
-
-// Delete a resume
 router.delete("/:id", deleteResume);
 
 export default router;

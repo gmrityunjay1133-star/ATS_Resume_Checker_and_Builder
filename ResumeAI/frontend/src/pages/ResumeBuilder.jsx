@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   FileText,
   Download,
@@ -8,7 +9,8 @@ import {
   Plus,
   Loader2,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  Wand2
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -96,7 +98,49 @@ const resumeToPlainText = (resume) => {
   return sections.join("\n\n");
 };
 
-function ResumeBuilder({ onSendToAnalyzer }) {
+const formatResumeData = (data) => ({
+  fullName: data.personalInfo?.fullName || "",
+  email: data.personalInfo?.email || "",
+  phone: data.personalInfo?.phone || "",
+  location: data.personalInfo?.location || "",
+  linkedin: data.personalInfo?.linkedin || "",
+  github: data.personalInfo?.github || "",
+  summary: data.personalInfo?.summary || "",
+
+  education: data.education?.length
+    ? data.education.map((item) => ({
+        degree: item.degree || "",
+        institution: item.institution || "",
+        year: item.year || "",
+        cgpa: item.cgpa || ""
+      }))
+    : [{ degree: "", institution: "", year: "", cgpa: "" }],
+
+  skills: (data.skills || []).join(", "),
+
+  projects: data.projects?.length
+    ? data.projects.map((item) => ({
+        name: item.title || "",
+        technologies: (item.technologies || []).join(", "),
+        description: item.description || ""
+      }))
+    : [{ name: "", technologies: "", description: "" }],
+
+  experience: data.experience?.length
+    ? data.experience.map((item) => ({
+        role: item.role || "",
+        company: item.company || "",
+        duration: item.duration || "",
+        description: item.description || ""
+      }))
+    : [{ role: "", company: "", duration: "", description: "" }]
+});
+
+function ResumeBuilder() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const initialEditId = location.state?.editId || null;
+
   const [resume, setResume] = useState(createInitialResume);
   const [savedResumes, setSavedResumes] = useState([]);
   const [editingId, setEditingId] = useState(null);
@@ -104,7 +148,6 @@ function ResumeBuilder({ onSendToAnalyzer }) {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
 
-  // Convert frontend form data into MongoDB format
   const prepareResumeData = () => ({
     title: resume.fullName?.trim()
       ? `${resume.fullName.trim()}'s Resume`
@@ -149,45 +192,6 @@ function ResumeBuilder({ onSendToAnalyzer }) {
       }))
   });
 
-  // Convert MongoDB data into frontend form format
-  const formatResumeData = (data) => ({
-    fullName: data.personalInfo?.fullName || "",
-    email: data.personalInfo?.email || "",
-    phone: data.personalInfo?.phone || "",
-    location: data.personalInfo?.location || "",
-    linkedin: data.personalInfo?.linkedin || "",
-    github: data.personalInfo?.github || "",
-    summary: data.personalInfo?.summary || "",
-
-    education: data.education?.length
-      ? data.education.map((item) => ({
-          degree: item.degree || "",
-          institution: item.institution || "",
-          year: item.year || "",
-          cgpa: item.cgpa || ""
-        }))
-      : [{ degree: "", institution: "", year: "", cgpa: "" }],
-
-    skills: (data.skills || []).join(", "),
-
-    projects: data.projects?.length
-      ? data.projects.map((item) => ({
-          name: item.title || "",
-          technologies: (item.technologies || []).join(", "),
-          description: item.description || ""
-        }))
-      : [{ name: "", technologies: "", description: "" }],
-
-    experience: data.experience?.length
-      ? data.experience.map((item) => ({
-          role: item.role || "",
-          company: item.company || "",
-          duration: item.duration || "",
-          description: item.description || ""
-        }))
-      : [{ role: "", company: "", duration: "", description: "" }]
-  });
-
   const loadResumes = useCallback(async () => {
     try {
       const response = await api.get("/resumes");
@@ -211,8 +215,17 @@ function ResumeBuilder({ onSendToAnalyzer }) {
       .get("/resumes")
       .then((response) => {
         if (!active) return;
-        setSavedResumes(response.data?.data || []);
+        const list = response.data?.data || [];
+        setSavedResumes(list);
         setFetchError("");
+
+        if (initialEditId) {
+          const match = list.find((item) => item._id === initialEditId);
+          if (match) {
+            setResume(formatResumeData(match));
+            setEditingId(match._id);
+          }
+        }
       })
       .catch((error) => {
         if (!active) return;
@@ -229,14 +242,8 @@ function ResumeBuilder({ onSendToAnalyzer }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialEditId]);
 
-  const handleRefresh = () => {
-    setLoading(true);
-    loadResumes();
-  };
-
-  // Save or update resume
   const handleSaveResume = async () => {
     if (!resume.fullName.trim() && !resume.email.trim()) {
       toast.error("Please enter at least your name or email before saving.");
@@ -253,14 +260,12 @@ function ResumeBuilder({ onSendToAnalyzer }) {
         toast.success("Resume updated successfully!");
       } else {
         const response = await api.post("/resumes", resumeData);
-        const createdId = response.data?.data?._id || null;
-        setEditingId(createdId);
-        toast.success("Resume saved successfully!");
+        setEditingId(response.data?.data?._id || null);
+        toast.success("Resume saved to your account!");
       }
 
       await loadResumes();
     } catch (error) {
-      console.error("Save Resume Error:", error);
       toast.error(
         error.response?.data?.message || "Unable to save resume."
       );
@@ -269,57 +274,36 @@ function ResumeBuilder({ onSendToAnalyzer }) {
     }
   };
 
-  // Load resume for editing
   const handleEditResume = async (id) => {
     try {
       const response = await api.get(`/resumes/${id}`);
       setResume(formatResumeData(response.data.data));
       setEditingId(id);
       toast.success("Resume loaded for editing.");
-
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
-      console.error("Load Resume Error:", error);
       toast.error(
         error.response?.data?.message || "Unable to load this resume."
       );
     }
   };
 
-  // Delete resume
   const handleDeleteResume = async (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this resume?"
-    );
-
-    if (!confirmed) return;
+    if (!window.confirm("Are you sure you want to delete this resume?")) return;
 
     try {
       await api.delete(`/resumes/${id}`);
-
       if (editingId === id) {
         setEditingId(null);
         setResume(createInitialResume());
       }
-
       toast.success("Resume deleted successfully!");
       await loadResumes();
     } catch (error) {
-      console.error("Delete Resume Error:", error);
       toast.error(
         error.response?.data?.message || "Unable to delete resume."
       );
     }
-  };
-
-  // Start a fresh resume
-  const handleNewResume = () => {
-    setResume(createInitialResume());
-    setEditingId(null);
-    toast.success("Started a new resume.");
   };
 
   const handleAnalyzeCurrent = () => {
@@ -328,12 +312,12 @@ function ResumeBuilder({ onSendToAnalyzer }) {
       toast.error("Add some resume content first to analyze it.");
       return;
     }
-    onSendToAnalyzer?.(text);
+    navigate("/", { state: { resumeText: text } });
   };
 
-  // Download PDF
-  const downloadPDF = () => {
-    window.print();
+  const handleRewriteSummary = () => {
+    const text = resume.summary.trim() || resumeToPlainText(resume);
+    navigate("/rewriter", { state: { text } });
   };
 
   return (
@@ -349,27 +333,38 @@ function ResumeBuilder({ onSendToAnalyzer }) {
           <button
             type="button"
             className="builder-btn secondary"
-            onClick={handleNewResume}
+            onClick={() => {
+              setResume(createInitialResume());
+              setEditingId(null);
+              toast.success("Started a new resume.");
+            }}
           >
             <Plus size={16} />
             New Resume
           </button>
 
-          {onSendToAnalyzer && (
-            <button
-              type="button"
-              className="builder-btn secondary"
-              onClick={handleAnalyzeCurrent}
-            >
-              <Sparkles size={16} />
-              Check ATS Score
-            </button>
-          )}
+          <button
+            type="button"
+            className="builder-btn secondary"
+            onClick={handleRewriteSummary}
+          >
+            <Wand2 size={16} />
+            AI Rewrite
+          </button>
+
+          <button
+            type="button"
+            className="builder-btn secondary"
+            onClick={handleAnalyzeCurrent}
+          >
+            <Sparkles size={16} />
+            Check ATS Score
+          </button>
 
           <button
             type="button"
             className="builder-btn primary"
-            onClick={downloadPDF}
+            onClick={() => window.print()}
           >
             <Download size={16} />
             Download PDF
@@ -407,14 +402,16 @@ function ResumeBuilder({ onSendToAnalyzer }) {
         </div>
       </div>
 
-      {/* MY SAVED RESUMES */}
       <section className="saved-resumes-section no-print">
         <div className="saved-resumes-header">
           <h2>My Saved Resumes ({savedResumes.length})</h2>
           <button
             type="button"
             className="builder-btn secondary"
-            onClick={handleRefresh}
+            onClick={() => {
+              setLoading(true);
+              loadResumes();
+            }}
             disabled={loading}
           >
             <RefreshCw size={15} className={loading ? "spin" : ""} />

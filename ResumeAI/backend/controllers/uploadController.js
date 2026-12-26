@@ -1,6 +1,3 @@
-
-import { PDFParse } from "pdf-parse";
-
 export const uploadResume = async (req, res) => {
   let parser;
 
@@ -12,12 +9,25 @@ export const uploadResume = async (req, res) => {
       });
     }
 
+    // Minimal polyfills so pdfjs-dist loads cleanly in serverless runtimes
+    // without requiring native @napi-rs/canvas for plain text extraction.
+    if (typeof globalThis.DOMMatrix === "undefined") {
+      globalThis.DOMMatrix = class DOMMatrix {};
+    }
+    if (typeof globalThis.ImageData === "undefined") {
+      globalThis.ImageData = class ImageData {};
+    }
+    if (typeof globalThis.Path2D === "undefined") {
+      globalThis.Path2D = class Path2D {};
+    }
+
+    const { PDFParse } = await import("pdf-parse");
+
     parser = new PDFParse({
       data: new Uint8Array(req.file.buffer)
     });
 
     const result = await parser.getText();
-
     const extractedText = result.text?.trim();
 
     if (!extractedText) {
@@ -36,7 +46,6 @@ export const uploadResume = async (req, res) => {
         characters: extractedText.length
       }
     });
-
   } catch (error) {
     console.error("PDF Extraction Error:", error);
 
@@ -51,7 +60,6 @@ export const uploadResume = async (req, res) => {
         : "Unable to extract text from PDF.",
       error: error.message
     });
-
   } finally {
     if (parser) {
       await parser.destroy().catch(() => {});

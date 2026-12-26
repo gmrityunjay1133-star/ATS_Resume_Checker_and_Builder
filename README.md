@@ -34,7 +34,7 @@ npm run dev
 Deploy two Vercel projects from this GitHub repository:
 
 1. **Backend Project** (`Root Directory`: `ResumeAI/backend`)
-   - Already configured with `vercel.json` and serverless entrypoint `api/index.js`.
+   - Already configured with `vercel.json` and Express entrypoint `server.js`.
    - Set Environment Variables in Vercel:
      - `MONGO_URI` (MongoDB Atlas connection string)
      - `JWT_SECRET` (long random string)

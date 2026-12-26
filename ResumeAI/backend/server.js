@@ -46,40 +46,59 @@ app.use(
 
 app.use(express.json({ limit: "2mb" }));
 
-// Ensure DB connection is active (important for Vercel serverless cold starts)
-app.use(async (req, res, next) => {
-  if (req.path === "/" || req.path === "/api/health") {
-    return next();
-  }
+const requireDB = async (req, res, next) => {
   try {
     await connectDB();
     return next();
   } catch (err) {
     return res.status(503).json({
       success: false,
-      message: "Database connection unavailable. Check MONGO_URI.",
+      message:
+        "Database connection unavailable. Please configure MONGO_URI in your environment variables.",
       error: err.message
     });
   }
-});
+};
+
+// Best-effort DB connect for endpoints that can work without persistence
+const optionalDB = async (req, res, next) => {
+  if (!process.env.MONGO_URI) {
+    return next();
+  }
+  try {
+    await connectDB();
+  } catch {
+    // Allow stateless ATS analysis / rewriting / PDF extraction to proceed
+  }
+  return next();
+};
 
 app.get("/", (req, res) => {
   res.send("ResumeAI API is running!");
 });
 
 app.get("/api/health", (req, res) => {
+  const aiEngine = process.env.OPENAI_API_KEY
+    ? "openai"
+    : process.env.GEMINI_API_KEY
+      ? "gemini"
+      : "built-in-nlp";
+
   res.status(200).json({
     success: true,
     status: "ok",
-    db: mongoose.connection.readyState === 1 ? "connected" : "disconnected"
+    db: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    mongoConfigured: Boolean(process.env.MONGO_URI),
+    aiEngine
   });
 });
 
-app.use("/api/auth", authRoutes);
-app.use("/api/ats", atsRoutes);
-app.use("/api/resumes", resumeRoutes);
+app.use("/api/auth", requireDB, authRoutes);
+app.use("/api/resumes", requireDB, resumeRoutes);
+app.use("/api/dashboard", requireDB, dashboardRoutes);
+app.use("/api/ats/history", requireDB);
+app.use("/api/ats", optionalDB, atsRoutes);
 app.use("/api/upload", uploadRoutes);
-app.use("/api/dashboard", dashboardRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

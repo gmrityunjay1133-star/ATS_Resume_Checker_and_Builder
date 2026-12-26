@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { analyzeResume } from "../services/atsEngine.js";
 import { rewriteResumeText } from "../services/aiRewriter.js";
 import Analysis from "../models/Analysis.js";
@@ -11,7 +12,7 @@ export const checkATS = async (req, res) => {
 
     let savedAnalysisId = null;
 
-    if (req.user?._id) {
+    if (req.user?._id && mongoose.connection.readyState === 1) {
       const saved = await Analysis.create({
         userId: req.user._id,
         detectedRole: result.detectedRole,

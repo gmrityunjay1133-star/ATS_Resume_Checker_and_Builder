@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import User from "../models/User.js";
 
 function extractToken(req) {
@@ -56,7 +57,11 @@ export const protect = async (req, res, next) => {
 export const optionalAuth = async (req, res, next) => {
   try {
     const token = extractToken(req);
-    if (!token || !process.env.JWT_SECRET) {
+    if (
+      !token ||
+      !process.env.JWT_SECRET ||
+      mongoose.connection.readyState !== 1
+    ) {
       req.user = null;
       return next();
     }

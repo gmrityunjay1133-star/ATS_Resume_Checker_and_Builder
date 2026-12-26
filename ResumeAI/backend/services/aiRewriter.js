@@ -116,6 +116,7 @@ async function tryExternalLLM({ text, jobDescription, mode, tone }) {
   }
 
   if (openaiKey) {
+    const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -123,10 +124,14 @@ async function tryExternalLLM({ text, jobDescription, mode, tone }) {
         Authorization: `Bearer ${openaiKey}`
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: "You are an expert ATS resume writer returning JSON only." },
+          {
+            role: "system",
+            content:
+              "You are an expert ATS resume writer returning strict JSON with rewrittenText, alternatives (2 strings), and improvements (array of strings)."
+          },
           { role: "user", content: prompt }
         ]
       })
@@ -136,7 +141,7 @@ async function tryExternalLLM({ text, jobDescription, mode, tone }) {
       const data = await response.json();
       const raw = data?.choices?.[0]?.message?.content;
       if (raw) {
-        return { ...JSON.parse(raw), engine: "openai" };
+        return { ...JSON.parse(raw), engine: `openai (${model})` };
       }
     }
   }

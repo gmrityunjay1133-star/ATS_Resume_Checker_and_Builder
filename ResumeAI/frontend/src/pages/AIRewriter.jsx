@@ -186,7 +186,9 @@ function AIRewriter() {
                 <span className="engine-badge">
                   {result.engine === "built-in-nlp"
                     ? "Smart NLP Engine"
-                    : `AI (${result.engine})`}
+                    : result.engine?.startsWith("openai")
+                      ? `OpenAI (${result.engine.replace(/^openai\s*\(?|\)$/g, "") || "gpt-4o-mini"})`
+                      : `AI (${result.engine})`}
                 </span>
               </h3>
 

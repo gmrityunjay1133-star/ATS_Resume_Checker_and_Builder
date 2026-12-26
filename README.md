@@ -45,3 +45,4 @@ Deploy two Vercel projects from this GitHub repository:
    - Framework Preset: `Vite` (already configured with SPA rewrite in `vercel.json`).
    - Set Environment Variable in Vercel:
      - `VITE_API_URL=https://<your-backend-vercel-domain>/api`
+# ATS_Resume_Checker_and_Builder

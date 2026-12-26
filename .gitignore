@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+.postman/
+postman/
+.github/modernize/
+ResumeAI/backend/uploads/*
+!ResumeAI/backend/uploads/.gitkeep

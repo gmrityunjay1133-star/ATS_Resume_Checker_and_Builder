@@ -47,3 +47,4 @@ Deploy two Vercel projects from this GitHub repository:
      - `VITE_API_URL=https://<your-backend-vercel-domain>/api`
 # ATS_Resume_Checker_and_Builder
 # ATS_Resume_Checker_and_Builder
+# ATS_Resume_Checker_and_Builder

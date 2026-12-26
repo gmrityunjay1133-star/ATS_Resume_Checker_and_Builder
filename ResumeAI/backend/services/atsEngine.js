@@ -1,7 +1,21 @@
-import natural from "natural";
+// Lightweight pure-JS tokenizer & stemmer (avoids `natural`'s SentimentAnalyzer
+// pulling ESM-only `afinn-165` via require() in Vercel serverless runtimes).
+function tokenizeText(text) {
+  return String(text || "").match(/[a-z0-9]+/gi) || [];
+}
 
-const tokenizer = new natural.WordTokenizer();
-const stemmer = natural.PorterStemmer;
+function stemWord(word) {
+  let w = String(word || "").toLowerCase();
+  if (w.length <= 3) return w;
+  w = w.replace(/ies$/, "y");
+  w = w.replace(/(ss|es)$/, (m) => (m === "ss" ? "ss" : ""));
+  w = w.replace(/ing$/, "");
+  w = w.replace(/ed$/, "");
+  w = w.replace(/ment$/, "");
+  w = w.replace(/tion$/, "t");
+  w = w.replace(/s$/, (m, idx, str) => (str[idx - 1] === "s" ? "s" : ""));
+  return w;
+}
 
 const STOP_WORDS = new Set([
   "the", "and", "for", "with", "are", "you", "your",
@@ -318,13 +332,13 @@ function normalize(text) {
 }
 
 function tokenize(text) {
-  return tokenizer
-    .tokenize(normalize(text))
-    .filter((word) => word.length > 1 && !STOP_WORDS.has(word));
+  return tokenizeText(normalize(text)).filter(
+    (word) => word.length > 1 && !STOP_WORDS.has(word)
+  );
 }
 
 function stemTokens(tokens) {
-  return tokens.map((token) => stemmer.stem(token));
+  return tokens.map((token) => stemWord(token));
 }
 
 function findSkillsWithContext(text) {
@@ -406,7 +420,7 @@ function extractConcepts(tokens) {
 
   for (const [group, terms] of Object.entries(CONCEPT_GROUPS)) {
     const matched = terms.filter(
-      (term) => tokenSet.has(term) || stemmedSet.has(stemmer.stem(term))
+      (term) => tokenSet.has(term) || stemmedSet.has(stemWord(term))
     );
     if (matched.length > 0) {
       concepts[group] = matched;
@@ -613,7 +627,7 @@ export function analyzeResume(resumeText, jobDescription) {
 
   const matchedKeywords = keywords.filter(
     (keyword) =>
-      resumeTokenSet.has(keyword) || resumeStemSet.has(stemmer.stem(keyword))
+      resumeTokenSet.has(keyword) || resumeStemSet.has(stemWord(keyword))
   );
   const missingKeywords = keywords.filter(
     (keyword) => !matchedKeywords.includes(keyword)
